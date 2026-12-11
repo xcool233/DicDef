@@ -1,22 +1,24 @@
-WORD: Plight
-PRONUNCIATION: plaɪt
+WORD: Posse
+PRONUNCIATION: ˈpɒsi
 
-DEFINITION: A dangerous, difficult, or unfortunate situation, especially one from which it is hard to escape
+DEFINITION: A group of people called together by a sheriff to help keep the peace or pursue a lawbreaker
 PART_OF_SPEECH: Noun
-USAGE: The plight of the stranded hikers worsened as the storm closed in.
+USAGE: The sheriff deputised a posse of local ranchers to track the outlaws through the canyon.
 
-DEFINITION: To pledge or promise solemnly, especially in the phrase <i>plight one's troth</i> (to promise fidelity or marriage)
-PART_OF_SPEECH: Verb
-USAGE: They plighted their troth beneath the old oak tree at dawn.
+DEFINITION: An informal group of friends or associates who go about together
+PART_OF_SPEECH: Noun
+USAGE: She turned up to the match with her whole posse, all wearing matching scarves.
 
-SYNONYMS: predicament, quandary, dilemma, straits, difficulty
+SYNONYMS: band, gang, entourage, crew, squad
 
-WORD_FORMS: plighted (adj.), plighting (v.), plighter (n.)
+WORD_FORMS: posses (pl.), posse comitatus (n.), possible (adj.), possibility (n.)
 
-ETYMOLOGY: The noun meaning "predicament" comes from Anglo-French <i>plit</i>, a variant of Old French <i>pleit</i> ("a fold, a condition"), from Latin <i>plicare</i>, "to fold". The verb meaning "to pledge" is a separate word, from Old English <i>plihtan</i>, "to endanger, to pledge".
+ETYMOLOGY: From Medieval Latin <i>posse</i>, meaning "body of men; power", in the phrase <i>posse comitatus</i>, "the force of the county". It comes ultimately from the Latin verb <i>posse</i>, "to be able".
 
-ADDITIONAL_ETYMOLOGY: In Middle English, the noun appeared as <i>plit</i> or <i>plyt</i> and meant "a condition, state, or manner of being", with no suggestion of misfortune. It grew from the Old French sense of a "fold", which came to mean the way something is arranged or "folded", and so its state or condition. The Latin source <i>plicare</i> is also the root of English <i>pliant</i>, <i>complicate</i>, <i>display</i>, <i>employ</i> and <i>pleat</i>.
+ADDITIONAL_ETYMOLOGY: English <i>posse</i> is a shortening of the legal phrase <i>posse comitatus</i>, which appears in Anglo-Latin documents from the late 13th century. The short form <i>posse</i> took hold in English in the 1640s, when it also began to mean any armed force. In English law the sheriff could call on the men of the county above the age of fifteen to help enforce the law, though in Britain peers and clergy were excluded by statute.
 
-The modern spelling with <i>-gh-</i> arose in the 16th century through confusion with the unrelated verb <i>plight</i>, "to pledge". That verb descends from Old English <i>pliht</i>, "danger, risk, peril", and is related to German <i>Pflicht</i>, "duty". Over time the spellings merged, and the noun's meaning drifted from a neutral "condition" toward the negative sense of a bad state, so that today we speak of "a sorry plight".
+The phrase has two halves. Latin <i>posse</i>, "to be able", is itself a contraction of <i>potis esse</i>, "to be powerful, to be master", although scholars still debate exactly how the two words fused. <i>Comitatus</i>, "of the county", is built on Latin <i>comes</i>, "companion", the same root that gave English <i>count</i> and <i>county</i>.
 
-The two words now look identical, but one traces back to folding and the other to risk and obligation. Only the phrase <i>plight one's troth</i> keeps the older pledging sense in everyday use.
+The Latin word <i>potis</i> ("powerful, able") goes back to a Proto-Indo-European root <i>*poti-</i>, meaning "powerful; lord". That root also gave English <i>potent</i>, <i>possible</i>, <i>power</i> and <i>despot</i>. Distant cousins include Sanskrit <noto>पतिः</noto> (patih), "master, husband", Greek <noto>πόσις</noto> (posis), and Lithuanian <i>patis</i>, both meaning "husband".
+
+The modern slang sense of a small gang or circle of friends is much more recent and probably owes its popularity to Western films, where the sheriff's posse became a familiar fixture of the genre.

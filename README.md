@@ -24,7 +24,7 @@ Turns a plain-text dictionary entry into a clean, two-column image: the word, pr
 - **Palette-driven themes**: give a primary colour and a harmony rule; the program builds the background, text, heading, secondary and divider colours, and adjusts lightness so contrast stays readable in dark and light modes.
 - **Language origin badges**: languages mentioned in the etymology (Latin, Greek, Old English, and more) are detected automatically and shown as coloured pills.
 - **Word-form chips**: related forms such as *sinisterly (adv.)* appear as outlined chips, visually distinct from the origin badges.
-- **Inline text styling**: bold, italic, underline and strikethrough via simple tags, plus a `<noto>` tag for non-Latin scripts.
+- **Inline text styling**: bold, italic, underline and strikethrough via simple tags, plus a `<noto>` tag that draws any script (Greek, Arabic, Devanagari, Chinese, runes, hieroglyphs...) and picks the right font for each character automatically.
 - **Long etymologies flow sideways**: instead of growing very tall, the etymology spills into extra columns (up to 4) and the image grows wider.
 - **Dark or light mode** for any palette, plus a random OKLAB theme generator.
 
@@ -33,7 +33,7 @@ Turns a plain-text dictionary entry into a clean, two-column image: the word, pr
 - Python 3.10 or newer
 - [Pillow](https://pypi.org/project/pillow/) 9.1 or newer: `pip install pillow`
 - A TrueType font. [Atkinson Hyperlegible](https://brailleinstitute.org/freefont) is the default; see [Fonts](#fonts) for fallbacks.
-- Optional but recommended: Noto Sans, which is used for IPA pronunciation and non-Latin scripts.
+- Optional but recommended: Noto fonts. Noto Sans is used for IPA pronunciation, and `<noto>` text draws from every Noto font you have installed; see [Fonts for `<noto>` text](#fonts-for-noto-text).
 
 ## Quick start
 
@@ -118,7 +118,7 @@ Wrap text in tags to style it. Tags can be nested and combined, and each opening
 | `<b>…</b>` | **Bold** |
 | `<u>…</u>` | Underline |
 | `<s>…</s>` | ~~Strikethrough~~ |
-| `<noto>…</noto>` | Render with Noto Sans (for scripts the main font lacks) |
+| `<noto>…</noto>` | Draw with whichever installed font has each character (for any script the main font lacks) |
 
 `<em>`, `<strong>`, `<strike>` and `<del>` work as aliases for `<i>`, `<b>` and `<s>`.
 
@@ -139,11 +139,20 @@ The Greek word <noto><i>ἀριστερός</i></noto> (aristeros)
 
 ### Non-Latin scripts
 
-Greek, Arabic, Hebrew, Cyrillic, Devanagari, CJK and similar scripts need `<noto>` tags so they render in a font that has the glyphs; otherwise they appear as empty boxes. Romanised transliterations in plain Latin letters don't need tags.
+Wrap any text the main font can't draw in `<noto>…</noto>`. You never choose a font: for each character the program uses the first font in its fallback chain that actually has a glyph, so one tag works for Greek, Arabic, Hebrew, Devanagari, Chinese, Japanese, Korean, runes, hieroglyphs, maths symbols and more. Romanised transliterations in plain Latin letters don't need tags.
 
 ```
 ETYMOLOGY: From Greek <noto>μεγαλόψυχος</noto> (megalopsychos), meaning "great-souled"
+ADDITIONAL_ETYMOLOGY: Cognate with Sanskrit <noto>पतिः</noto> (patih), and Old Norse <noto>ᚠᚢᚦᚨᚱᚲ</noto>.
 ```
+
+Things to know:
+
+- A script only appears if a font for it is installed; see [Fonts for `<noto>` text](#fonts-for-noto-text). A character no installed font can draw shows as an empty box, and a `[fonts] WARNING` line names it.
+- Mixed text in one tag is fine: `<noto>Sanskrit पतिः and 日本語</noto>` is split into runs automatically.
+- Arabic, Hebrew and Indic scripts (Devanagari, Tamil...) need Pillow's Raqm layout engine, which needs the FriBiDi library on your system. Without it they draw as unjoined, unreordered letters, and the program prints a note at start-up.
+- Chinese, Japanese and Korean share many characters but draw some of them differently. The program picks Japanese forms when it sees kana, Korean forms when it sees hangul, and otherwise the default set by `DEFAULT_CJK_REGION` at the top of `font_fallback.py` (`JP`, `KR`, `SC`, `TC` or `HK`).
+- Chinese and Japanese text can wrap between any two characters. There are no line-breaking rules (kinsoku) yet, so a line may occasionally start with a closing mark such as `。`.
 
 ## Colour palettes
 
@@ -253,11 +262,46 @@ python3 main.py -i DicDef.txt --font-size 28 --width 1200
 |---|---|---|
 | Main text | Atkinson Hyperlegible (`/usr/local/share/fonts/a/AtkinsonHyperlegible_Regular.ttf`) | DejaVu Sans, Liberation Sans, Noto Sans, Arial, then `fc-match` |
 | IPA pronunciation | Noto Sans (`/usr/share/fonts/google-noto/NotoSans-Regular.ttf`) | Noto Sans in other common locations, DejaVu Sans, Liberation Sans, Arial, then the main font |
-| `<noto>` spans | Noto Sans, searched for in common Linux and Windows locations, then `fc-match` | Main font |
+| `<noto>` spans | A chain of every Noto font found (see below), one font chosen per character | DejaVu Sans / Liberation Sans, then the main font |
 
 The default paths are set in `load_fonts.py`. If Atkinson lives somewhere else on your system, either pass `--font /path/to/AtkinsonHyperlegible-Regular.ttf` or change `default_main` in that file. Because the main font is passed in as a path, bold and italic files named like the regular one (`…-Bold.ttf`, `…-Italic.ttf`, `…-BoldItalic.ttf`) are found automatically.
 
-For good IPA and non-Latin rendering, install Noto Sans. On Fedora, for example, install the `google-noto-sans-fonts` package.
+For good IPA rendering, install Noto Sans. On Fedora, for example, install the `google-noto-sans-fonts` package.
+
+### Fonts for `<noto>` text
+
+`font_fallback.py` builds the chain when the program starts. It looks in these places, and uses `Regular` weights only (bold and italic files are found separately when a tag asks for them):
+
+1. Plain Noto Sans, which always goes first (Latin, Greek, Cyrillic, IPA).
+2. Any font files you put in a `fonts/` folder next to `main.py`. These can have any name, which makes it the easy route for extra fonts, with no root access needed.
+3. Every `Noto*` font under `~/.local/share/fonts`, `~/.fonts`, `/usr/local/share/fonts` and `/usr/share/fonts`.
+4. Noto Sans CJK, last among the Noto fonts so that it only draws what no other font can.
+5. DejaVu Sans or Liberation Sans, as a last resort.
+
+Run `python3 font_fallback.py` to list the chain, or give it some text to see which font draws which part:
+
+```
+python3 font_fallback.py "日本語 مرحبا ᚠᚢᚦ"
+```
+
+Install whichever of these you need. Noto Sans itself covers Latin, Greek and Cyrillic only.
+
+| To draw | Install |
+|---|---|
+| Chinese, Japanese, Korean | Noto Sans CJK |
+| Sanskrit, Hindi, Marathi | Noto Sans Devanagari |
+| Other Indic scripts | Noto Sans Bengali, Gurmukhi, Gujarati, Tamil, Telugu, Kannada, Malayalam, Sinhala |
+| Arabic, Persian, Urdu | Noto Sans Arabic |
+| Hebrew, Syriac (Aramaic) | Noto Sans Hebrew, Noto Sans Syriac |
+| Armenian, Georgian, Ge'ez (Ethiopic) | Noto Sans Armenian, Georgian, Ethiopic |
+| Thai, Lao, Khmer, Burmese, Tibetan | Noto Sans Thai, Lao, Khmer, Myanmar, Tibetan |
+| Runes, Gothic, Ogham, Etruscan | Noto Sans Runic, Gothic, Ogham, Old Italic |
+| Phoenician, Coptic, Old Persian, Avestan | Noto Sans Phoenician, Coptic, Old Persian, Avestan |
+| Egyptian hieroglyphs, cuneiform, Linear B | Noto Sans Egyptian Hieroglyphs, Cuneiform, Linear B |
+| Maths, arrows, astrological and other symbols | Noto Sans Math, Noto Sans Symbols, Noto Sans Symbols 2, Noto Music |
+| Monochrome emoji | Noto Emoji (colour emoji, `NotoColorEmoji`, can't be drawn by Pillow at arbitrary sizes) |
+
+On Fedora, `dnf search google-noto` lists the packages (for example `google-noto-sans-cjk-fonts`). Package names vary between releases, so if you can't find one, download the family from [fonts.google.com/noto](https://fonts.google.com/noto) and drop the `.ttf` files into `fonts/`.
 
 ## Using it from Python
 
@@ -292,7 +336,8 @@ The palette is passed to the generator's constructor, so build it from the parse
 | `dictionary_generator.py` | `DictionaryImageGenerator`, which wires together the theme, fonts and renderer |
 | `image_renderer.py` | Layout and drawing: columns, word wrapping, badges, chips, styled text, etymology flow |
 | `theme_config.py` | Default, random and palette-driven colour themes (OKLAB / OKLCH maths, contrast fitting) |
-| `load_fonts.py` | Font discovery, IPA font, Noto fallback fonts |
+| `load_fonts.py` | Font discovery for the main text and IPA, and creation of the `<noto>` fallback chain |
+| `font_fallback.py` | The `<noto>` fallback chain: finds fonts, checks which glyphs each has, splits text into per-font runs. Run it directly to inspect the chain |
 
 ## Troubleshooting
 
@@ -302,7 +347,9 @@ The palette is passed to the generator's constructor, so build it from the parse
 | `WARNING: palette ignored` | `PALETTE_PRIMARY` is missing or not a valid hex colour. Check it is a hex code such as `#8b1a1a`. |
 | `unknown harmony` | The harmony name is misspelled. The program falls back to `analogous`. |
 | Tiny or blocky text | No TrueType font was found. Pass one with `--font /path/to/font.ttf`. |
-| Greek, Arabic or other scripts show as boxes | Wrap them in `<noto>…</noto>` in the TXT file, and make sure Noto Sans is installed. |
+| Greek, Arabic or other scripts show as boxes | Wrap them in `<noto>…</noto>` in the TXT file. If they still show as boxes, no installed font has them: the `[fonts] WARNING` line names the character, and [Fonts for `<noto>` text](#fonts-for-noto-text) says what to install. |
+| Arabic letters are disconnected, or Devanagari vowel signs are in the wrong place | Pillow's Raqm layout engine isn't available. Install the FriBiDi library (on Fedora, `fribidi`) and reinstall Pillow. |
+| A Chinese or Japanese character looks like the wrong language's version | Han characters are shared between languages. Add kana or hangul nearby to steer it, or change `DEFAULT_CJK_REGION` in `font_fallback.py`. |
 | Tags like `<i>` appear literally | Check you are using the updated `image_renderer.py`, and that the tag is spelled correctly with a matching closing tag. Markdown asterisks are never converted. |
 | Italic or bold looks slightly rough | No real bold or italic font file was found beside your main font, so a synthetic style is used. Put the family's Bold and Italic files in the same folder as the Regular file. |
 | Text is quoted twice | You added quotation marks to a `USAGE` line. Remove them; the renderer adds them. |

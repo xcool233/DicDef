@@ -1,4 +1,4 @@
-I have a dictionary image generator program that creates visual dictionary entries. I need you to create a properly formatted entry for the word **Plight**. Leave out the colour palette unless the word's theme is overwhelmingly obvious (see the **Colour Palette** section) — the program picks a random theme by default.
+I have a dictionary image generator program that creates visual dictionary entries. I need you to create a properly formatted entry for the word **Posse**. Leave out the colour palette unless the word's theme is overwhelmingly obvious (see the **Colour Palette** section) — the program picks a random theme by default.
 
 ### Required Format Specifications:
 
@@ -132,7 +132,7 @@ The renderer supports inline tags for styling text. Tags can be **nested and com
 | `<b>…</b>` | **Bold** | Key terms, emphasis (use sparingly) |
 | `<u>…</u>` | Underline | Rarely needed; strong emphasis only |
 | `<s>…</s>` | ~~Strikethrough~~ | Obsolete or rejected forms |
-| `<noto>…</noto>` | Switches to the Noto Sans font | Non-Latin scripts (see below) |
+| `<noto>…</noto>` | Draws the text with whichever installed font has each character | Any non-Latin script (see below) |
 
 Combine by nesting: `<b><i>bold italic</i></b>`, `<i><u>underlined italic</u></i>`, `<noto><i>ἀριστερός</i></noto>`.
 
@@ -149,13 +149,19 @@ Combine by nesting: `<b><i>bold italic</i></b>`, `<i><u>underlined italic</u></i
 
 ### Non-Latin Characters — `<noto>` Tag
 
-If the etymology references words in a non-Latin script (Greek, Arabic, Hebrew, Cyrillic, Devanagari, CJK, etc.), wrap those characters in `<noto>` tags so the renderer switches to a Unicode-capable fallback font for that span:
+If the etymology references words in a non-Latin script, wrap those characters in `<noto>` tags. The renderer picks the right font for each character itself, so **one tag works for every script**: Greek, Cyrillic, Arabic, Hebrew, Devanagari and other Indic scripts, Chinese, Japanese, Korean, runes, Gothic, hieroglyphs, cuneiform, and symbols such as arrows or ☉. You never name a font or a script.
 
 ```
 ETYMOLOGY: From Greek <noto>μεγαλόψυχος</noto> (megalopsychos), meaning "great-souled"
+ADDITIONAL_ETYMOLOGY: Cognate with Sanskrit <noto>पतिः</noto> (patih) and Old Norse <noto>ᚠᚢᚦᚨᚱᚲ</noto>.
 ```
 
-Plain Latin text — including romanised transliterations — does **not** need tags. Only use `<noto>` for the actual non-Latin script characters. To italicise a non-Latin word, nest the tags: `<noto><i>μεγαλόψυχος</i></noto>`.
+- Use the real Unicode characters, not images and not escape codes.
+- Plain Latin text, including romanised transliterations like (megalopsychos), does **not** need tags. Only use `<noto>` for the actual non-Latin characters.
+- Keep each foreign-script word or phrase in a single `<noto>` span, and include its combining marks (vowel signs, diacritics) inside the same span.
+- It is fine to put several scripts in one tag, e.g. `<noto>日本語 / 한국어</noto>`.
+- To italicise a non-Latin word, nest the tags: `<noto><i>μεγαλόψυχος</i></noto>`.
+- Do not put language names (Greek, Sanskrit...) inside `<noto>`; they stay plain so the origin badges are detected.
 
 ---
 
@@ -262,7 +268,7 @@ When a palette is used (or a random theme is generated), the program prints the 
 - **`WARNING: palette ignored`** — `PALETTE_PRIMARY` is missing or not a valid hex colour.
 - **`unknown harmony`** — the harmony name is misspelled; the program falls back to `analogous`.
 - **Tiny or missing text** — no TrueType font was found; pass one with `--font /path/to/font.ttf`.
-- **Greek, Arabic or other scripts show as boxes** — wrap them in `<noto>…</noto>` tags in the TXT file.
+- **Greek, Arabic or other scripts show as boxes** — wrap them in `<noto>…</noto>` tags in the TXT file. If they are already wrapped, no installed font has that script; the program prints a `[fonts] WARNING` line naming the character.
 
 ---
 
@@ -274,7 +280,7 @@ When a palette is used (or a random theme is generated), the program prints the 
 4. **Use Multiple Paragraphs**: Break up long etymology sections with double line breaks for readability — each paragraph gets its own visual block in the right column
 5. **Verify IPA**: Double-check pronunciation symbols for accuracy
 6. **Style Foreign Words**: Put `<i>…</i>` around foreign-language words and glossed terms in the etymology; use `<b>` and `<u>` sparingly, and always close every tag in the same paragraph
-7. **Non-Latin Script**: Use `<noto>…</noto>` tags around Greek, Arabic, Hebrew, Cyrillic, and similar characters so they render with the correct Unicode font; transliterated text in plain Latin letters does not need tags
+7. **Non-Latin Script**: Use `<noto>…</noto>` tags around any non-Latin characters (Greek, Arabic, Hebrew, Devanagari, CJK, runes, and so on); the renderer chooses the font per character. Transliterated text in plain Latin letters does not need tags
 8. **Don't Add Quotes Around Usage**: The renderer automatically wraps usage examples in `"…"` — if you add them yourself, they will be double-quoted in the output
 9. **Word Forms Are Optional**: Only include `WORD_FORMS` when the word has genuinely useful derived forms worth showing; skip the field for words without notable variants rather than padding it out
 10. **Default to the Random Theme**: Omit all `PALETTE_` lines unless the word itself is a colour or is unmistakably tied to one. Mood alone is *not* enough — when in doubt, leave the palette out

@@ -3,14 +3,16 @@ Image rendering functionality for dictionary definitions with two-column layout.
 
 Font strategy
 -------------
-Atkinson Hyperlegible is used for all text by default.
+Atkinson Hyperlegible is used for all text by default.  Text inside <noto> tags
+is drawn with whichever font in the fallback chain (see font_fallback.py) has
+each character, so any script can be wrapped in <noto> without choosing a font.
 
 Inline text styling
 -------------------
 Wrap text in tags to style it.  Tags can be nested and combined:
 
     <b>bold</b>   <i>italic</i>   <u>underline</u>   <s>strikethrough</s>
-    <noto>...</noto>   render with Noto Sans (Greek, Arabic, CJK, etc.)
+    <noto>...</noto>   auto-pick a font per character (Greek, Arabic, CJK, runes...)
 
     e.g.  <b><i>bold italic</i></b>   or   <u><i>underlined italic</i></u>
 
@@ -71,14 +73,23 @@ def parse_spans(text: str) -> list[Span]:
     """
     flags = dict.fromkeys(_FLAG_FIELDS, False)
     spans: list[Span] = []
+
+    def add(chunk: str) -> None:
+        # Neighbouring chunks with identical styling become one span, so
+        # "<noto>a</noto><noto>b</noto>" is seen as the single run "ab".
+        if spans and all(getattr(spans[-1], k) == v for k, v in flags.items()):
+            spans[-1] = spans[-1]._replace(text=spans[-1].text + chunk)
+        else:
+            spans.append(Span(chunk, **flags))
+
     last = 0
     for m in _TAG_RE.finditer(text):
         if m.start() > last:
-            spans.append(Span(text[last:m.start()], **flags))
+            add(text[last:m.start()])
         flags[_TAG_ALIASES[m.group(2).lower()]] = not m.group(1)
         last = m.end()
     if last < len(text):
-        spans.append(Span(text[last:], **flags))
+        add(text[last:])
     return spans or [Span(text)]
 
 
@@ -110,10 +121,8 @@ class GeneratorProtocol(Protocol):
     font_small: Any
     font_ipa: Any
 
-    # Noto fallback fonts – one per size variant (may be None)
-    font_fallback_main: Any
-    font_fallback_large: Any
-    font_fallback_small: Any
+    # Font chain used inside <noto> tags (a font_fallback.FontFallback)
+    noto_fallback: Any
 
 
 # ---------------------------------------------------------------------------
@@ -157,24 +166,35 @@ class ImageRenderer:
         """Return *font* unchanged – it is always the Atkinson variant."""
         return font
 
-    def _fallback_for(self, font: Any) -> Any:
-        """Return the Noto variant that matches the size of *font*."""
-        g = self.generator
-        if font is g.font_large:
-            return getattr(g, "font_fallback_large", None) or font
-        if font is g.font_small:
-            return getattr(g, "font_fallback_small", None) or font
-        # font_main or anything else
-        return getattr(g, "font_fallback_main", None) or font
-
-    def _resolve_font(self, font: Any, span: Span) -> tuple[Any, bool, bool]:
+    def _segments(self, font: Any, span: Span) -> list[tuple[str, Any, bool, bool]]:
         """
-        Pick the PIL font for *span*.
+        Split one span into pieces that each use a single font.
+
+        Returns [(text, font, synthetic_bold, synthetic_italic), ...].
+        An ordinary span is one piece.  A <noto> span is cut wherever the best
+        font changes, e.g. "Sanskrit पतिः" -> Noto Sans + Noto Sans Devanagari.
+        """
+        if not span.noto:
+            f, bold, italic = self._style_variant(font, span)
+            return [(span.text, f, bold, italic)]
+
+        size = int(getattr(font, "size", 24))
+        chain = getattr(self.generator, "noto_fallback", None)
+        runs = (chain.split_runs(span.text, size, default=font)
+                if chain is not None else [(span.text, font)])
+        pieces = []
+        for text, base in runs:
+            f, bold, italic = self._style_variant(base, span)
+            pieces.append((text, f, bold, italic))
+        return pieces
+
+    def _style_variant(self, base: Any, span: Span) -> tuple[Any, bool, bool]:
+        """
+        Apply bold / italic to *base*.
 
         Returns (font, synthetic_bold, synthetic_italic).  The synthetic flags
         are True only when no real bold/italic font file could be found.
         """
-        base = self._fallback_for(font) if span.noto else font
         if not (span.bold or span.italic):
             return base, False, False
 
@@ -183,7 +203,8 @@ class ImageRenderer:
         if path is None or size is None:
             return base, span.bold, span.italic
 
-        key = (str(path), size, span.bold, span.italic)
+        # The face index is part of the key: one .ttc file holds several fonts.
+        key = (str(path), getattr(base, "index", 0), size, span.bold, span.italic)
         if key not in self._variant_cache:
             self._variant_cache[key] = self._load_variant(
                 base, str(path), size, span.bold, span.italic)
@@ -244,8 +265,8 @@ class ImageRenderer:
         for span in parse_spans(text):
             if not span.text:
                 continue
-            f, synth_bold, _ = self._resolve_font(font, span)
-            total += self._span_advance(f, span.text, synth_bold)
+            for piece, f, synth_bold, _ in self._segments(font, span):
+                total += self._span_advance(f, piece, synth_bold)
         return total
 
     def line_height(self, font: Any) -> float:
@@ -346,25 +367,26 @@ class ImageRenderer:
         ref_top = font.getbbox(strip_tags(text) or "A")[1]
         baseline = (y - ref_top) + self._ascent(font)
 
+        fsize = getattr(font, "size", 24)
+        thick = max(1, round(fsize / 16))
+
         for span in parse_spans(text):
             if not span.text:
                 continue
-            f, synth_bold, synth_italic = self._resolve_font(font, span)
-            adv = self._span_advance(f, span.text, synth_bold)
+            span_start = x
+            for piece, f, synth_bold, synth_italic in self._segments(font, span):
+                adv = self._span_advance(f, piece, synth_bold)
+                self._draw_segment(draw, x, baseline, piece, f, fill,
+                                   synth_bold, synth_italic)
+                x += adv
 
-            self._draw_segment(draw, x, baseline, span.text, f, fill,
-                               synth_bold, synth_italic)
-
-            fsize = getattr(f, "size", 24)
-            thick = max(1, round(fsize / 16))
+            # Underline / strikethrough once per span, across all its pieces.
             if span.underline:
                 uy = round(baseline + max(2, fsize * 0.12))
-                draw.rectangle([round(x), uy, round(x + adv) - 1, uy + thick - 1], fill=fill)
+                draw.rectangle([round(span_start), uy, round(x) - 1, uy + thick - 1], fill=fill)
             if span.strike:
                 sy = round(baseline - fsize * 0.28)
-                draw.rectangle([round(x), sy, round(x + adv) - 1, sy + thick - 1], fill=fill)
-
-            x += adv
+                draw.rectangle([round(span_start), sy, round(x) - 1, sy + thick - 1], fill=fill)
         return x
 
     def draw_text_block(self, draw: Any, text: str, font: Any, color: str,
@@ -914,6 +936,16 @@ def _encode_chars(chars: list[tuple[str, tuple[bool, ...]]]) -> str:
     return "".join(out)
 
 
+def _breaks_anywhere(ch: str) -> bool:
+    """True for Han, kana and CJK punctuation: scripts written without spaces."""
+    cp = ord(ch)
+    return (0x3000 <= cp <= 0x30FF       # CJK punctuation, hiragana, katakana
+            or 0x3400 <= cp <= 0x4DBF    # Han, extension A
+            or 0x4E00 <= cp <= 0x9FFF    # Han
+            or 0xFF00 <= cp <= 0xFFEF    # full-width forms
+            or 0x20000 <= cp <= 0x2FFFF)  # Han, extensions B and up
+
+
 def _split_into_tagged_tokens(text: str) -> list[tuple[str, str]]:
     """
     Split *text* into (word, separator) tokens, preserving style tags.
@@ -936,6 +968,16 @@ def _split_into_tagged_tokens(text: str) -> list[tuple[str, str]]:
             if word:  # ignore leading / repeated spaces
                 tokens.append((_encode_chars(word), _encode_chars([(" ", flags)])))
                 word = []
+            elif tokens and tokens[-1][1] == "":
+                # A space right after a CJK character: it becomes that token's separator.
+                tokens[-1] = (tokens[-1][0], _encode_chars([(" ", flags)]))
+        elif _breaks_anywhere(ch):
+            # Chinese / Japanese text has no spaces, so each character is its
+            # own token (with no separator) and a line may break between any two.
+            if word:
+                tokens.append((_encode_chars(word), ""))
+                word = []
+            tokens.append((_encode_chars([(ch, flags)]), ""))
         else:
             word.append((ch, flags))
     if word:
@@ -1003,8 +1045,23 @@ def _find_variant(base: Any, path: str, size: int,
     """Locate and load a real bold/italic font file, or return None."""
     for cand in _variant_candidates(path, bold, italic):
         if cand.exists():
-            try:
-                return ImageFont.truetype(str(cand), size)
-            except Exception:
-                pass
+            font = _open_variant(cand, size, base)
+            if font is not None:
+                return font
     return _fc_variant(base, size, bold, italic)
+
+
+def _open_variant(cand: Path, size: int, base: Any) -> Any | None:
+    """
+    Open the bold/italic sibling file *cand* of *base*.
+
+    Collections (.ttc) hold several fonts, e.g. Noto CJK has JP, KR, SC...
+    so we open the same face number as *base* and check the family matches.
+    """
+    try:
+        font = ImageFont.truetype(str(cand), size, index=getattr(base, "index", 0))
+    except Exception:
+        return None
+    if cand.suffix.lower() in (".ttc", ".otc") and font.getname()[0] != base.getname()[0]:
+        return None
+    return font

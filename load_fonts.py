@@ -5,19 +5,9 @@ import subprocess
 from PIL import ImageFont
 from PIL.ImageFont import FreeTypeFont, ImageFont as ImageFontType
 
+from font_fallback import FontFallback
+
 font_types: TypeAlias = FreeTypeFont | ImageFontType
-
-# Noto Sans candidates (broad Unicode / IPA coverage)
-_NOTO_CANDIDATES: list[str] = [
-    "/usr/share/fonts/google-noto/NotoSans-Regular.ttf",             # Fedora / Bazzite
-    "/usr/share/fonts/opentype/noto/NotoSans-Regular.otf",           # Fedora alt
-    "/usr/share/fonts/noto/NotoSans-Regular.ttf",                    # Fedora alt
-    "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",           # Debian / Ubuntu
-    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",               # universal fallback
-    "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
-    "C:\\Windows\\Fonts\\arial.ttf",                                  # Windows
-]
-
 
 def _fc_match(family: str) -> str | None:
     """Use fc-match to find a font file by family name (Linux only)."""
@@ -95,23 +85,6 @@ def _fallback_ipa(size: int, main_font_path: str | None) -> font_types:
     return _try_load(main_font_path, size) or ImageFont.load_default()
 
 
-def _load_noto(size: int) -> font_types | None:
-    """Load Noto Sans at the given size for use as a Unicode fallback font."""
-    for cand in _NOTO_CANDIDATES:
-        font = _try_load(cand, size)
-        if font:
-            print(f"[fonts] Loaded Noto fallback font ({size}px): {cand}")
-            return font
-    path = _fc_match("Noto Sans")
-    if path:
-        font = _try_load(path, size)
-        if font:
-            print(f"[fonts] Loaded Noto via fc-match ({size}px): {path}")
-            return font
-    print("[fonts] WARNING: Could not load Noto fallback font – non-Latin glyphs may not render")
-    return None
-
-
 def load_fonts(generator: Any, font_path: str | None = None, ipa_font_path: str | None = None) -> None:
     # ── Primary (Atkinson) ────────────────────────────────────────────────────
     default_main = "/usr/local/share/fonts/a/AtkinsonHyperlegible_Regular.ttf"
@@ -144,8 +117,9 @@ def load_fonts(generator: Any, font_path: str | None = None, ipa_font_path: str 
     generator.font_ipa = ipa_font
     print("[fonts] IPA font loaded")
 
-    # ── Noto fallback fonts (one per size variant) ────────────────────────────
-    generator.font_fallback_main  = _load_noto(generator.font_size)
-    generator.font_fallback_large = _load_noto(generator.font_size + 8)
-    generator.font_fallback_small = _load_noto(max(generator.font_size - 4, 8))
-    print("[fonts] Noto fallback fonts loaded")
+    # ── <noto> fallback chain ─────────────────────────────────────────────────
+    # One object that can pick the right font for any character, at any size.
+    # See font_fallback.py for how it works.
+    generator.noto_fallback = FontFallback()
+    print("[fonts] <noto> fallback chain ready "
+          "(run `python3 font_fallback.py` to list the fonts it found)")
